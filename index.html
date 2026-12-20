@@ -12,18 +12,26 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-/* Layout: tela inteira escura sensível a toque; círculos coloridos por dedo, texto curto no topo. */
-:root{--bg:#0c0e13;--fg:#f1f3f9;--muted:#8e95a8;color-scheme:dark}
+/* Layout: duas abas. Dedos = tela inteira sensível a toque. Números = sorteio por número para 6+ jogadores. */
+:root{
+  --bg:#0c0e13;--fg:#f1f3f9;--muted:#8e95a8;--card:#161a23;--line:#262b38;--accent:#ffd166;--ink:#14161c;
+  --tabs:calc(64px + env(safe-area-inset-bottom,0px));
+  color-scheme:dark;
+}
+[hidden]{display:none!important}
 html,body{height:100%;margin:0}
 body{
   background:var(--bg);color:var(--fg);
-  font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
   padding-left:max(16px,env(safe-area-inset-left,0px));
   padding-right:max(16px,env(safe-area-inset-right,0px));
   overflow:hidden;overscroll-behavior:none;touch-action:none;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
 }
-#stage{position:fixed;inset:0;touch-action:none;background:var(--bg)}
+button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+
+#stage{position:fixed;left:0;right:0;top:0;bottom:var(--tabs);touch-action:none;background:var(--bg)}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
 #hint{
   position:fixed;top:0;z-index:2;pointer-events:none;
@@ -34,22 +42,86 @@ body{
 }
 #h1{font-size:clamp(30px,8vw,48px);font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;text-wrap:balance}
 #h2{font-size:15px;color:var(--muted);letter-spacing:.01em}
+
+#panel{
+  position:fixed;left:0;right:0;top:0;bottom:var(--tabs);z-index:1;
+  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;
+  padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:24px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.col{max-width:520px;margin:0 auto;display:grid;gap:20px}
+.lab{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.stepper{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:10px}
+.stepper button{width:56px;height:56px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:30px;line-height:1;cursor:pointer}
+.stepper button:active{background:var(--line)}
+#count{
+  width:120px;font-size:44px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;
+  background:transparent;color:var(--fg);border:0;border-bottom:2px solid var(--line);border-radius:0;padding:4px 0;
+  -moz-appearance:textfield;appearance:textfield;-webkit-user-select:text;user-select:text;
+}
+#count::-webkit-outer-spin-button,#count::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.note{margin:12px 0 0;font-size:15px;line-height:1.4;color:var(--muted);text-align:center;text-wrap:balance}
+.result{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 16px 12px;text-align:center}
+.cap{font-size:15px;color:var(--muted)}
+.big{font-size:clamp(96px,34vw,180px);font-weight:700;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.draw{height:64px;border:0;border-radius:16px;background:var(--accent);color:var(--ink);font-size:20px;font-weight:700;cursor:pointer}
+.draw:disabled{opacity:.6}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px}
+.chip{height:44px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:15px;font-variant-numeric:tabular-nums}
+.chip.win{background:hsl(var(--h) 88% 62%);border-color:transparent;color:var(--ink);font-weight:700}
+
+#tabs{
+  position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:8px;
+  background:var(--bg);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.tab{flex:1;min-width:0;height:64px;background:none;border:0;color:var(--muted);display:grid;align-content:center;justify-items:center;gap:2px;position:relative;cursor:pointer}
+.tab b{font-size:16px;font-weight:700}
+.tab small{font-size:12px}
+.tab[aria-selected="true"]{color:var(--fg)}
+.tab[aria-selected="true"]::before{content:"";position:absolute;top:-1px;left:20%;right:20%;height:3px;background:var(--accent);border-radius:0 0 3px 3px}
 </style>
 </head>
 <body>
 
 <div id="stage"><canvas id="c"></canvas></div>
-<div id="hint" aria-live="polite"><div id="h1">Quem começa?</div><div id="h2">Cada um põe um dedo na tela</div></div>
+<div id="hint" aria-live="polite"><div id="h1">Quem começa?</div><div id="h2">Cada um põe um dedo na tela · até 5</div></div>
+
+<section id="panel" hidden>
+  <div class="col">
+    <div>
+      <div class="lab">Quantos jogadores?</div>
+      <div class="stepper">
+        <button id="minus" type="button" aria-label="Menos um jogador">−</button>
+        <input id="count" type="number" inputmode="numeric" min="2" max="99" value="6" aria-label="Quantidade de jogadores">
+        <button id="plus" type="button" aria-label="Mais um jogador">+</button>
+      </div>
+      <p class="note">Antes de sortear, cada jogador escolhe um número de 1 até o total, em ordem.</p>
+    </div>
+    <div class="result" aria-live="polite"><div class="cap">Começa o jogador nº</div><div class="big" id="big">?</div></div>
+    <button id="draw" class="draw" type="button">Sortear</button>
+    <div class="chips" id="chips"></div>
+  </div>
+</section>
+
+<nav id="tabs" role="tablist" aria-label="Modo de sorteio">
+  <button class="tab" id="tab-f" role="tab" type="button" aria-selected="true"><b>Dedos</b><small>até 5 jogadores</small></button>
+  <button class="tab" id="tab-n" role="tab" type="button" aria-selected="false"><b>Números</b><small>6 ou mais</small></button>
+</nav>
 
 <script>
 (function(){
   var stage=document.getElementById('stage'),cv=document.getElementById('c'),ctx=cv.getContext('2d');
-  var h1=document.getElementById('h1'),h2=document.getElementById('h2');
+  var h1=document.getElementById('h1'),h2=document.getElementById('h2'),hintEl=document.getElementById('hint');
+  var panel=document.getElementById('panel'),tabF=document.getElementById('tab-f'),tabN=document.getElementById('tab-n');
   var HOLD=3000,TAU=Math.PI*2;
   var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   var W=0,H=0;
   var fingers=new Map(),phase='idle',holdStart=0,winner=null,doneAt=0,n=0,hueSeed=Math.random()*360;
-  var touchList=[],mouseDots=[],mseq=0,ha='',hb='',hc='';
+  var touchList=[],mouseDots=[],mseq=0,ha='',hb='',hc='',warnUntil=0;
 
   function resize(){
     var d=Math.min(window.devicePixelRatio||1,3);
@@ -70,7 +142,9 @@ body{
       return v%k;
     }catch(e){return Math.floor(Math.random()*k)}
   }
+  function buzz(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
 
+  /* ---------- Aba Dedos ---------- */
   function sync(list){
     var now=performance.now(),ids=new Set(list.map(function(t){return t.id})),changed=false;
     Array.from(fingers.keys()).forEach(function(id){if(!ids.has(id)){fingers.delete(id);changed=true}});
@@ -93,6 +167,7 @@ body{
 
   function readTouches(e){
     e.preventDefault();
+    if(e.type==='touchcancel'&&fingers.size>=5&&phase!=='done')warnUntil=performance.now()+5000;
     touchList=Array.prototype.map.call(e.touches,function(t){return{id:t.identifier,x:t.clientX,y:t.clientY}});
     push();
   }
@@ -112,6 +187,7 @@ body{
     else mouseDots.push({id:'m'+(++mseq),x:e.clientX,y:e.clientY});
     push();
   });
+  function resetFingers(){touchList=[];mouseDots.length=0;fingers.clear();phase='idle';winner=null;warnUntil=0}
   function release(){touchList=[];push()}
   window.addEventListener('blur',release);
   document.addEventListener('visibilitychange',function(){if(document.hidden)release()});
@@ -120,7 +196,7 @@ body{
     var arr=Array.from(fingers.entries()),p=arr[randInt(arr.length)];
     winner={id:p[0],x:p[1].x,y:p[1].y,hue:p[1].hue};
     phase='done';doneAt=performance.now();
-    try{if(navigator.vibrate)navigator.vibrate([60,40,120])}catch(e){}
+    buzz([60,40,120]);
   }
 
   function dot(x,y,hue,s,a,p,r0){
@@ -152,6 +228,7 @@ body{
   }
 
   function frame(now){
+    if(stage.hidden){requestAnimationFrame(frame);return}
     var r0=R(),el;
     if(phase==='counting'&&now-holdStart>=HOLD)pick();
     ctx.clearRect(0,0,W,H);
@@ -187,17 +264,87 @@ body{
       });
       if(phase==='counting'){
         hint(String(Math.max(1,Math.ceil((HOLD-(now-holdStart))/1000))),fingers.size+' dedos · não soltem','');
+      }else if(now<warnUntil){
+        hint('Limite do iPhone','São 5 dedos no máximo. Para mais gente, use a aba Números.','');
       }else if(fingers.size===1){
         hint('Quem começa?','Falta mais um dedo','');
       }else{
-        hint('Quem começa?','Cada um põe um dedo na tela','');
+        hint('Quem começa?','Cada um põe um dedo na tela · até 5','');
       }
     }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  /* ---------- Aba Números ---------- */
+  var big=document.getElementById('big'),chips=document.getElementById('chips'),input=document.getElementById('count');
+  var drawBtn=document.getElementById('draw'),count=6,drawing=false;
+  try{var sv=parseInt(localStorage.getItem('qc_n'),10);if(sv>=2&&sv<=99)count=sv}catch(e){}
+
+  function saveCount(){try{localStorage.setItem('qc_n',String(count))}catch(e){}}
+  function renderChips(win,hue){
+    var html='';
+    for(var i=1;i<=count;i++)html+='<span class="chip'+(i===win?' win':'')+'">'+i+'</span>';
+    chips.innerHTML=html;
+    if(hue!=null)chips.style.setProperty('--h',String(Math.round(hue)));
+  }
+  function resetResult(){big.textContent='?';big.style.color=''}
+  function setCount(v){
+    v=Math.round(Number(v));
+    if(!(v>=2))v=2;
+    if(v>99)v=99;
+    count=v;input.value=String(v);saveCount();renderChips(-1);resetResult();
+  }
+  document.getElementById('minus').addEventListener('click',function(){setCount(count-1)});
+  document.getElementById('plus').addEventListener('click',function(){setCount(count+1)});
+  input.addEventListener('input',function(){
+    var v=parseInt(input.value,10);
+    if(v>=2&&v<=99){count=v;saveCount();renderChips(-1);resetResult()}
+  });
+  input.addEventListener('change',function(){setCount(parseInt(input.value,10)||count)});
+  input.addEventListener('keydown',function(e){if(e.key==='Enter')input.blur()});
+
+  function land(w,hue){
+    big.textContent=String(w);
+    big.style.color='hsl('+Math.round(hue)+' 88% 66%)';
+    renderChips(w,hue);
+    drawing=false;drawBtn.disabled=false;
+    buzz([60,40,120]);
+  }
+  drawBtn.addEventListener('click',function(){
+    if(drawing)return;
+    var w=randInt(count)+1,hue=Math.random()*360;
+    renderChips(-1);big.style.color='';
+    if(calm){land(w,hue);return}
+    drawing=true;drawBtn.disabled=true;
+    var steps=16,i=0;
+    (function tick(){
+      if(i>=steps){land(w,hue);return}
+      big.textContent=String(1+randInt(count));
+      var delay=40+Math.pow(i/steps,2.2)*260;
+      i++;setTimeout(tick,delay);
+    })();
+  });
+  input.value=String(count);renderChips(-1);
+
+  /* ---------- Abas ---------- */
+  function show(which){
+    var f=which==='f';
+    tabF.setAttribute('aria-selected',f?'true':'false');
+    tabN.setAttribute('aria-selected',f?'false':'true');
+    stage.hidden=!f;hintEl.hidden=!f;panel.hidden=f;
+    if(f)resize();else resetFingers();
+    try{localStorage.setItem('qc_tab',which)}catch(e){}
+  }
+  tabF.addEventListener('click',function(){show('f')});
+  tabN.addEventListener('click',function(){show('n')});
+  var st='f';try{st=localStorage.getItem('qc_tab')==='n'?'n':'f'}catch(e){}
+  show(st);
+
+  if('serviceWorker' in navigator)addEventListener('load',function(){
+    navigator.serviceWorker.register('sw.js').then(function(r){try{r.update()}catch(e){}}).catch(function(){});
+  });
 })();
 </script>
-<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>
 </body>
 </html>
